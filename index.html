@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dual-Use Agency Mapper</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root {
+    --paper: #f5f0e4;
+    --ink: #1a1d24;
+    --ink-2: #232730;
+    --accent: #c2492a;
+    --accent-deep: #a23a1f;
+    --rule: rgba(245, 240, 228, 0.18);
+    --rule-strong: rgba(245, 240, 228, 0.32);
+    --serif: 'Newsreader', Georgia, serif;
+    --serif-italic: 'Instrument Serif', Georgia, serif;
+    --mono: 'Geist Mono', 'SF Mono', Consolas, monospace;
+    --sans: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.55;
+    padding: 32px 24px 60px 24px;
+    min-height: 100vh;
+  }
+
+  .wrap { max-width: 1280px; margin: 0 auto; }
+
+  header { margin-bottom: 32px; }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(28px, 3.6vw, 44px);
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    margin-bottom: 8px;
+  }
+  h1 em { font-family: var(--serif-italic); font-style: italic; color: var(--accent); }
+  .subtitle {
+    font-family: var(--serif);
+    font-size: 17px;
+    color: rgba(245, 240, 228, 0.72);
+    max-width: 64ch;
+    margin-bottom: 14px;
+  }
+  .source {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+    padding: 14px 16px;
+    border: 1px solid var(--rule-strong);
+    background: rgba(245, 240, 228, 0.02);
+  }
+  .ctrl-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(245, 240, 228, 0.55);
+    align-self: center;
+  }
+  .ctrl-btn {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 6px 12px;
+    border: 1px solid var(--rule-strong);
+    background: transparent;
+    color: var(--paper);
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: all 0.2s;
+  }
+  .ctrl-btn:hover { background: rgba(194, 73, 42, 0.15); border-color: var(--accent); }
+  .ctrl-btn.active { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+
+  #viz-container {
+    position: relative;
+    border: 1px solid var(--rule-strong);
+    background: rgba(245, 240, 228, 0.02);
+    margin-bottom: 24px;
+  }
+  svg { display: block; width: 100%; height: auto; }
+
+  .pipeline-stage {
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .pipeline-stage:hover .stage-bg { fill: rgba(194, 73, 42, 0.18); }
+  .stage-bg { fill: rgba(245, 240, 228, 0.04); stroke: rgba(245, 240, 228, 0.18); stroke-width: 1; transition: fill 0.2s; }
+  .stage-bg.selected { fill: rgba(194, 73, 42, 0.22); stroke: var(--accent); stroke-width: 2; }
+  .stage-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    fill: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .stage-name {
+    font-family: var(--serif);
+    font-size: 17px;
+    fill: var(--paper);
+    font-weight: 500;
+  }
+  .stage-desc {
+    font-family: var(--sans);
+    font-size: 12px;
+    fill: rgba(245, 240, 228, 0.72);
+  }
+  .metric-bar-bg { fill: rgba(245, 240, 228, 0.08); }
+  .metric-bar-fill-current { fill: rgba(245, 240, 228, 0.55); }
+  .metric-bar-fill-aware { fill: var(--accent); }
+  .metric-bar-fill-distance { fill: rgba(140, 180, 220, 0.65); }
+  .metric-bar-fill-agency { fill: rgba(180, 140, 220, 0.65); }
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    fill: rgba(245, 240, 228, 0.55);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    fill: var(--paper);
+    font-weight: 500;
+  }
+  .pipeline-arrow {
+    stroke: rgba(245, 240, 228, 0.32);
+    stroke-width: 1.5;
+    fill: none;
+    marker-end: url(#arrowhead);
+  }
+  .gap-indicator {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .detail-panel {
+    margin-top: 24px;
+    border: 1px solid var(--rule-strong);
+    padding: 20px 24px;
+    background: rgba(245, 240, 228, 0.02);
+    min-height: 200px;
+  }
+  .detail-panel h3 {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 400;
+    margin-bottom: 6px;
+    color: var(--paper);
+  }
+  .detail-panel .stage-tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: inline-block;
+  }
+  .detail-panel .desc {
+    font-family: var(--serif);
+    font-size: 14.5px;
+    color: rgba(245, 240, 228, 0.85);
+    margin-bottom: 18px;
+    line-height: 1.55;
+  }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 16px;
+  }
+  .detail-grid h4 {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .detail-grid ul { list-style: none; padding-left: 0; }
+  .detail-grid li {
+    font-family: var(--serif);
+    font-size: 13.5px;
+    color: rgba(245, 240, 228, 0.78);
+    padding-left: 14px;
+    position: relative;
+    margin-bottom: 6px;
+    line-height: 1.45;
+  }
+  .detail-grid li::before {
+    content: "·";
+    color: var(--accent);
+    position: absolute;
+    left: 0;
+    font-weight: 700;
+  }
+
+  .observations {
+    margin-top: 32px;
+  }
+  .observations h2 {
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 400;
+    margin-bottom: 18px;
+  }
+  .observations h2 em { font-family: var(--serif-italic); font-style: italic; color: var(--accent); }
+  .obs-card {
+    border-left: 3px solid var(--accent);
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    background: rgba(245, 240, 228, 0.03);
+  }
+  .obs-card h4 {
+    font-family: var(--serif);
+    font-size: 16.5px;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+  .obs-card p {
+    font-family: var(--serif);
+    font-size: 13.5px;
+    color: rgba(245, 240, 228, 0.78);
+    line-height: 1.5;
+  }
+  .obs-actor-tags {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: rgba(245, 240, 228, 0.55);
+    text-transform: uppercase;
+  }
+
+  footer {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: rgba(245, 240, 228, 0.55);
+    text-align: center;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  .legend {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    color: rgba(245, 240, 228, 0.72);
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; }
+  .legend-swatch {
+    width: 14px;
+    height: 10px;
+    display: inline-block;
+  }
+  .legend-distance { background: rgba(140, 180, 220, 0.65); }
+  .legend-agency { background: rgba(180, 140, 220, 0.65); }
+  .legend-current { background: rgba(245, 240, 228, 0.55); }
+  .legend-aware { background: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<header>
+  <h1>Where does responsibility <em>actually</em> live?</h1>
+  <p class="subtitle">An interactive map of the dual-use AI research-to-deployment pipeline. Click any stage to see its agency profile, current governance weight, and what changes if we let agency drive accountability.</p>
+  <div class="source">Vishwarupe et al. (2026), The Dual-Use Agency Gap</div>
+</header>
+
+<div class="controls">
+  <span class="ctrl-label">View:</span>
+  <button class="ctrl-btn active" data-view="all">All metrics</button>
+  <button class="ctrl-btn" data-view="distance">Epistemic distance</button>
+  <button class="ctrl-btn" data-view="agency">Agency</button>
+  <button class="ctrl-btn" data-view="governance-current">Current governance</button>
+  <button class="ctrl-btn" data-view="governance-aware">Agency-aware governance</button>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><span class="legend-swatch legend-distance"></span> Epistemic distance from harm</div>
+  <div class="legend-item"><span class="legend-swatch legend-agency"></span> Agency over outcome</div>
+  <div class="legend-item"><span class="legend-swatch legend-current"></span> Current governance weight</div>
+  <div class="legend-item"><span class="legend-swatch legend-aware"></span> Agency-aware governance weight</div>
+</div>
+
+<div id="viz-container">
+  <svg viewBox="0 0 1240 480" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5"
+              markerWidth="8" markerHeight="8" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 Z" fill="rgba(245, 240, 228, 0.42)" />
+      </marker>
+    </defs>
+  </svg>
+</div>
+
+<div class="detail-panel" id="detail-panel">
+  <p style="font-family: var(--serif-italic); color: rgba(245, 240, 228, 0.55); font-size: 14px;">
+    Click a stage in the pipeline above to see detailed actor analysis.
+  </p>
+</div>
+
+<div class="observations">
+  <h2>Key <em>observations</em></h2>
+  <div id="observations-list"></div>
+</div>
+
+<footer>
+  <p>Companion to the <a href="https://github.com/varad-vishwarupe/varad-vishwarupe.github.io">Vishwarupe et al. (2026) working paper</a> on the dual-use agency gap. Source data: <code>data/pipeline.json</code>. Repo: <a href="https://github.com/varad-vishwarupe/dual-use-agency-mapper">github.com/varad-vishwarupe/dual-use-agency-mapper</a></p>
+</footer>
+
+</div>
+
+<script>
+const PIPELINE_DATA_URL = "data/pipeline.json";
+
+let data = null;
+let currentView = "all";
+let selectedActor = null;
+
+async function loadData() {
+  try {
+    const response = await fetch(PIPELINE_DATA_URL);
+    data = await response.json();
+  } catch (err) {
+    // Fallback: load embedded data so file:// works
+    data = window.EMBEDDED_PIPELINE_DATA;
+  }
+  if (!data) {
+    document.getElementById("viz-container").innerHTML =
+      "<p style='padding: 20px; color: var(--accent);'>Could not load pipeline.json. Make sure data/pipeline.json is in place.</p>";
+    return;
+  }
+  render();
+  renderObservations();
+}
+
+function render() {
+  const svg = d3.select("svg");
+  svg.selectAll("g").remove();
+
+  const stages = data.actors;
+  const stageWidth = 175;
+  const stageGap = 25;
+  const totalWidth = stages.length * stageWidth + (stages.length - 1) * stageGap;
+  const startX = (1240 - totalWidth) / 2;
+
+  // Draw arrows between stages first (under the boxes)
+  const arrowsG = svg.append("g").attr("class", "arrows");
+  for (let i = 0; i < stages.length - 1; i++) {
+    const x1 = startX + (i + 1) * stageWidth + i * stageGap;
+    const x2 = startX + (i + 1) * (stageWidth + stageGap);
+    const y = 240;
+    arrowsG.append("path")
+      .attr("class", "pipeline-arrow")
+      .attr("d", `M ${x1} ${y} L ${x2 - 4} ${y}`);
+  }
+
+  // Draw each stage
+  const stagesG = svg.append("g").attr("class", "stages");
+  stages.forEach((actor, i) => {
+    const x = startX + i * (stageWidth + stageGap);
+    const y = 50;
+
+    const g = stagesG.append("g")
+      .attr("class", "pipeline-stage")
+      .attr("data-id", actor.id)
+      .style("cursor", "pointer")
+      .on("click", () => selectActor(actor.id));
+
+    // Background box
+    g.append("rect")
+      .attr("class", "stage-bg" + (selectedActor === actor.id ? " selected" : ""))
+      .attr("x", x)
+      .attr("y", y)
+      .attr("width", stageWidth)
+      .attr("height", 380)
+      .attr("rx", 4);
+
+    // Stage number
+    g.append("text")
+      .attr("class", "stage-num")
+      .attr("x", x + 14)
+      .attr("y", y + 22)
+      .text(`Stage ${actor.stage}`);
+
+    // Stage name
+    g.append("text")
+      .attr("class", "stage-name")
+      .attr("x", x + 14)
+      .attr("y", y + 48)
+      .text(actor.name);
+
+    // Description (truncated, wrapped)
+    const descWords = actor.description.split(" ");
+    const descLines = [];
+    let line = "";
+    for (const w of descWords) {
+      if ((line + " " + w).trim().length > 26) {
+        descLines.push(line.trim());
+        line = w;
+      } else {
+        line = (line + " " + w).trim();
+      }
+      if (descLines.length >= 3) break;
+    }
+    if (line && descLines.length < 4) descLines.push(line.trim() + (descWords.length > descLines.join(" ").split(" ").length ? "..." : ""));
+
+    descLines.forEach((l, idx) => {
+      g.append("text")
+        .attr("class", "stage-desc")
+        .attr("x", x + 14)
+        .attr("y", y + 70 + idx * 14)
+        .text(l);
+    });
+
+    // Metric bars
+    const metricsToShow = getMetricsForView(actor, currentView);
+    let bY = y + 140;
+    metricsToShow.forEach((m, mi) => {
+      // Label
+      g.append("text")
+        .attr("class", "metric-label")
+        .attr("x", x + 14)
+        .attr("y", bY)
+        .text(m.label);
+      // Value text
+      g.append("text")
+        .attr("class", "metric-value")
+        .attr("x", x + stageWidth - 14)
+        .attr("y", bY)
+        .attr("text-anchor", "end")
+        .text(m.value.toFixed(2));
+      // Bar bg
+      g.append("rect")
+        .attr("class", "metric-bar-bg")
+        .attr("x", x + 14)
+        .attr("y", bY + 6)
+        .attr("width", stageWidth - 28)
+        .attr("height", 6)
+        .attr("rx", 1);
+      // Bar fill
+      g.append("rect")
+        .attr("class", `metric-bar-fill-${m.colorClass}`)
+        .attr("x", x + 14)
+        .attr("y", bY + 6)
+        .attr("width", (stageWidth - 28) * m.value)
+        .attr("height", 6)
+        .attr("rx", 1);
+      bY += 38;
+    });
+
+    // Gap indicator (at the bottom)
+    const gap = actor.agency_aware_governance_weight - actor.current_governance_weight;
+    if (Math.abs(gap) > 0.1) {
+      const gapY = y + 360;
+      const gapLabel = gap > 0 ? `+${gap.toFixed(2)} void` : `${gap.toFixed(2)} burden`;
+      const gapColor = gap > 0 ? "var(--accent)" : "rgba(245, 240, 228, 0.55)";
+      g.append("text")
+        .attr("class", "gap-indicator")
+        .attr("x", x + stageWidth / 2)
+        .attr("y", gapY)
+        .attr("text-anchor", "middle")
+        .attr("fill", gapColor)
+        .text(gapLabel);
+    }
+  });
+}
+
+function getMetricsForView(actor, view) {
+  if (view === "all") {
+    return [
+      { label: "Epistemic distance", value: actor.epistemic_distance, colorClass: "distance" },
+      { label: "Agency", value: actor.agency, colorClass: "agency" },
+      { label: "Current gov.", value: actor.current_governance_weight, colorClass: "current" },
+      { label: "Agency-aware", value: actor.agency_aware_governance_weight, colorClass: "aware" },
+    ];
+  }
+  if (view === "distance") {
+    return [{ label: "Epistemic distance", value: actor.epistemic_distance, colorClass: "distance" }];
+  }
+  if (view === "agency") {
+    return [{ label: "Agency", value: actor.agency, colorClass: "agency" }];
+  }
+  if (view === "governance-current") {
+    return [{ label: "Current governance", value: actor.current_governance_weight, colorClass: "current" }];
+  }
+  if (view === "governance-aware") {
+    return [{ label: "Agency-aware governance", value: actor.agency_aware_governance_weight, colorClass: "aware" }];
+  }
+  return [];
+}
+
+function selectActor(actorId) {
+  selectedActor = actorId;
+  const actor = data.actors.find(a => a.id === actorId);
+  const panel = document.getElementById("detail-panel");
+
+  const gap = actor.agency_aware_governance_weight - actor.current_governance_weight;
+  const gapLabel = gap > 0
+    ? `<strong style="color: var(--accent);">+${gap.toFixed(2)}</strong> responsibility void: agency exceeds current governance weight`
+    : gap < -0.1
+    ? `<strong>${gap.toFixed(2)}</strong> responsibility burden: governance weight exceeds actual agency`
+    : `governance roughly aligns with agency`;
+
+  panel.innerHTML = `
+    <span class="stage-tag">Stage ${actor.stage} of ${data.actors.length}</span>
+    <h3>${actor.name}</h3>
+    <p class="desc">${actor.description}</p>
+
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; padding: 10px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);">
+      <div><div style="font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px;">Epistemic distance</div><div style="font-family: var(--mono); font-size: 18px;">${actor.epistemic_distance.toFixed(2)}</div></div>
+      <div><div style="font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px;">Agency</div><div style="font-family: var(--mono); font-size: 18px;">${actor.agency.toFixed(2)}</div></div>
+      <div><div style="font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px;">Current gov.</div><div style="font-family: var(--mono); font-size: 18px;">${actor.current_governance_weight.toFixed(2)}</div></div>
+      <div><div style="font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px;">Agency-aware</div><div style="font-family: var(--mono); font-size: 18px; color: var(--accent);">${actor.agency_aware_governance_weight.toFixed(2)}</div></div>
+    </div>
+
+    <p style="font-family: var(--serif); font-size: 14px; color: rgba(245, 240, 228, 0.78); margin-bottom: 18px;">${gapLabel}</p>
+
+    <div class="detail-grid">
+      <div>
+        <h4>Primary decisions</h4>
+        <ul>
+          ${actor.primary_decisions.map(d => `<li>${d}</li>`).join("")}
+        </ul>
+      </div>
+      <div>
+        <h4>Real constraints</h4>
+        <ul>
+          ${actor.real_constraints.map(c => `<li>${c}</li>`).join("")}
+        </ul>
+      </div>
+    </div>
+  `;
+
+  render();
+}
+
+function renderObservations() {
+  const list = document.getElementById("observations-list");
+  list.innerHTML = data.key_observations.map(obs => `
+    <div class="obs-card">
+      <h4>${obs.title}</h4>
+      <p>${obs.description}</p>
+      <div class="obs-actor-tags">Actors: ${obs.actors.join(" · ")}</div>
+    </div>
+  `).join("");
+}
+
+// Wire up controls
+document.querySelectorAll(".ctrl-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".ctrl-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentView = btn.dataset.view;
+    render();
+  });
+});
+
+loadData();
+</script>
+
+</body>
+</html>

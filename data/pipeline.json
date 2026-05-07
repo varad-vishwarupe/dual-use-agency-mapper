@@ -1,0 +1,174 @@
+{
+  "title": "The Dual-Use Agency Pipeline",
+  "subtitle": "Where in the AI research-to-deployment pipeline does responsibility actually live?",
+  "source_paper": "Vishwarupe et al. (2026), 'The Dual-Use Agency Gap'",
+  "version": "1.0",
+  "locked_date": "2026-05-07",
+
+  "metrics_explained": {
+    "epistemic_distance": "How far is this actor from the eventual harm? 0 = direct contact with affected population. 1 = pure conceptual / mathematical work disconnected from any specific deployment.",
+    "agency": "How much can this actor alter the trajectory of the work at this stage? 0 = no ability to redirect or refuse. 1 = full control over whether and how the work proceeds.",
+    "current_governance_weight": "How much normative weight do current ethics frameworks place on this actor's decisions? 0 = no expectation of ethical reasoning. 1 = primary locus of ethical responsibility.",
+    "agency_aware_governance_weight": "Where SHOULD normative weight live, given the actor's actual agency over outcomes? Reflects the paper's argument."
+  },
+
+  "interpretation_thresholds": {
+    "responsibility_gap": "Cases where (current_governance_weight) far exceeds (agency_aware_governance_weight) - actors burdened with ethical responsibility they cannot discharge.",
+    "responsibility_void": "Cases where (agency_aware_governance_weight) far exceeds (current_governance_weight) - actors with high agency but low current accountability."
+  },
+
+  "actors": [
+    {
+      "id": "A1_researcher",
+      "name": "Original Researcher",
+      "stage": 1,
+      "description": "Develops a novel method, model, or capability. Typically affiliated with a university or research lab. Decides whether to publish, what details to release, and through which venue.",
+      "epistemic_distance": 0.92,
+      "agency": 0.55,
+      "current_governance_weight": 0.85,
+      "agency_aware_governance_weight": 0.40,
+      "primary_decisions": [
+        "Whether to pursue this research direction",
+        "What level of detail to publish",
+        "Which venues to publish in",
+        "Whether to flag dual-use potential"
+      ],
+      "real_constraints": [
+        "Cannot anticipate downstream uses six handoffs away",
+        "Career incentives to publish all completed work",
+        "Limited information about who will integrate the work"
+      ]
+    },
+    {
+      "id": "A2_publisher",
+      "name": "Publisher / Reviewer",
+      "stage": 2,
+      "description": "Editorial board, programme committee, or platform that publishes the research. Includes journals, conferences, preprint servers, and open-access platforms.",
+      "epistemic_distance": 0.88,
+      "agency": 0.35,
+      "current_governance_weight": 0.30,
+      "agency_aware_governance_weight": 0.30,
+      "primary_decisions": [
+        "Whether to accept the work",
+        "Whether to require dual-use disclosures",
+        "How prominently to feature contentious findings",
+        "Whether to embargo or stage release"
+      ],
+      "real_constraints": [
+        "Reviewer pool typically lacks downstream-context expertise",
+        "Acceptance criteria do not weight dual-use reasoning",
+        "Open-access platforms have minimal review capacity"
+      ]
+    },
+    {
+      "id": "A3_developer",
+      "name": "Downstream Developer",
+      "stage": 3,
+      "description": "Engineering team that takes the published method and integrates it into a software product or platform. May fine-tune, package, or modify the original work.",
+      "epistemic_distance": 0.65,
+      "agency": 0.85,
+      "current_governance_weight": 0.20,
+      "agency_aware_governance_weight": 0.80,
+      "primary_decisions": [
+        "Which capabilities to expose in the product",
+        "What guardrails to add",
+        "Who to sell or license the product to",
+        "How to handle abuse reports"
+      ],
+      "real_constraints": [
+        "Commercial pressure to ship features",
+        "Limited visibility into end-user contexts",
+        "Liability frameworks unclear for AI-derived products"
+      ]
+    },
+    {
+      "id": "A4_platform",
+      "name": "Hosting Platform",
+      "stage": 4,
+      "description": "App store, cloud provider, or distribution platform that hosts the developer's product. Sets terms of service and content policies.",
+      "epistemic_distance": 0.55,
+      "agency": 0.75,
+      "current_governance_weight": 0.40,
+      "agency_aware_governance_weight": 0.65,
+      "primary_decisions": [
+        "Whether to accept the product onto the platform",
+        "What content policies to enforce",
+        "Whether to demonetise or remove problematic deployments",
+        "How transparent to be about moderation"
+      ],
+      "real_constraints": [
+        "Scale of submissions exceeds review capacity",
+        "Reactive moderation rather than proactive evaluation",
+        "Jurisdictional fragmentation"
+      ]
+    },
+    {
+      "id": "A5_deployer",
+      "name": "Deploying Organisation",
+      "stage": 5,
+      "description": "Organisation that integrates the platform's product into a specific operational context. Could be a company using LLMs in HR, a hospital using diagnostic AI, a government agency using risk-assessment tools.",
+      "epistemic_distance": 0.30,
+      "agency": 0.95,
+      "current_governance_weight": 0.45,
+      "agency_aware_governance_weight": 0.90,
+      "primary_decisions": [
+        "Which deployments to authorise",
+        "How to configure the system for the operational context",
+        "What human oversight to require",
+        "How to respond to harm signals"
+      ],
+      "real_constraints": [
+        "May lack technical expertise about underlying model",
+        "Cost pressures to minimise human oversight",
+        "Procurement processes that under-weight downstream effects"
+      ]
+    },
+    {
+      "id": "A6_user",
+      "name": "End User",
+      "stage": 6,
+      "description": "Individual interacting with the deployed system. May be a worker using the AI as a tool, a customer subject to AI decisions, or a member of an affected population.",
+      "epistemic_distance": 0.05,
+      "agency": 0.20,
+      "current_governance_weight": 0.10,
+      "agency_aware_governance_weight": 0.10,
+      "primary_decisions": [
+        "Whether to use the system at all (often constrained)",
+        "How much to rely on its outputs",
+        "Whether to contest decisions affecting them"
+      ],
+      "real_constraints": [
+        "Often no choice in whether the system is used in their case",
+        "Limited information about how the system works",
+        "Asymmetric power vs the deploying organisation"
+      ]
+    }
+  ],
+
+  "key_observations": [
+    {
+      "id": "O1_responsibility_gap_at_origin",
+      "title": "Responsibility gap at the origin",
+      "actors": ["A1_researcher"],
+      "description": "Original researchers carry 0.85 of current governance weight but have only 0.55 agency over outcomes. They are asked to be the primary ethical gatekeepers for harms they cannot directly anticipate or prevent. This is the architectural mismatch the paper identifies."
+    },
+    {
+      "id": "O2_responsibility_void_at_developer",
+      "title": "Responsibility void at the developer",
+      "actors": ["A3_developer"],
+      "description": "Developers have 0.85 agency but only 0.20 current governance weight. They make the decisions that most directly shape downstream impact (which capabilities to expose, what guardrails to add) but face minimal expectation of ethical reasoning."
+    },
+    {
+      "id": "O3_deployer_high_agency_low_visibility",
+      "title": "Deployer has highest agency, intermediate accountability",
+      "actors": ["A5_deployer"],
+      "description": "The deploying organisation has the highest agency in the chain (0.95) and is closest to the eventual user. Yet current accountability frameworks target them only weakly. Closing the agency-aware governance gap means substantially shifting weight toward this actor."
+    },
+    {
+      "id": "O4_user_is_subject_not_governor",
+      "title": "End user is subject of governance, not source",
+      "actors": ["A6_user"],
+      "description": "End users have 0.20 agency, often constrained to accept or refuse the system rather than shape it. Governance frameworks should recognise users as the population to be protected, not as a source of ethical correction."
+    }
+  ]
+}

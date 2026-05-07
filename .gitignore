@@ -1,0 +1,28 @@
+__pycache__/
+*.py[cod]
+.Python
+build/
+dist/
+*.egg-info/
+
+.venv/
+venv/
+
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
+
+# User-customised pipeline data
+data/case_*.json
+data/local_*.json
+data/my_*.json
+
+# Local notes
+NOTES.md
+TODO.md
+SCRATCH.md
+
+node_modules/
